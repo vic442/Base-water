@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.20;
+
+import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import "@openzeppelin/contracts/access/Ownable.sol";
+
+/**
+ * @title TheFirstWater
+ * @dev A philanthropic resource-themed token on the Base L2.
+ */
+contract BaseWater is ERC20, Ownable {
+    uint256 public constant WELL_FEE = 1; // 1% for water charity
+    uint256 public constant EVAPORATION_FEE = 1; // 1% burn
+    address public globalWell;
+
+    constructor(address _charityWallet) ERC20("Base Water", "WATER") Ownable(msg.sender) {
+        globalWell = _charityWallet;
+        // Minting 10 Billion WATER tokens (Global supply)
+        _mint(msg.sender, 10_000_000_000 * 10**decimals());
+    }
+
+    /**
+     * @dev Implements the 'Water Cycle' fee logic on every transfer.
+     */
+    function _update(address from, address to, uint256 amount) internal virtual override {
+        // Exclude system/owner addresses from fees
+        if (from == address(0) || to == address(0) || from == owner() || to == owner()) {
+            super._update(from, to, amount);
+            return;
+        }
+
+        uint256 wellAmount = (amount * WELL_FEE) / 100;
+        uint256 burnAmount = (amount * EVAPORATION_FEE) / 100;
+        uint256 netAmount = amount - wellAmount - burnAmount;
+
+        super._update(from, globalWell, wellAmount);
+        super._update(from, address(0), burnAmount); // Evaporation
+        super._update(from, to, netAmount);
+    }
+
+    function updateWellAddress(address _newWell) external onlyOwner {
+        globalWell = _newWell;
+    }
+}
